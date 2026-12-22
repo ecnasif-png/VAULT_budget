@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VAULT — Budget Calculator</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --card: #121216;
+      --card-2: #18181f;
+      --border: #272732;
+      --text: #f4f4f6;
+      --muted: #9a9aa8;
+      --accent: #10b981;
+      --gold: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow-x: clip;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 20px 16px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      justify-content: space-between; align-items: center;
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 11px;
+      display: grid; place-items: center; font-weight: 800; font-size: 18px;
+      background: linear-gradient(135deg, rgba(245,158,11,.22), rgba(16,185,129,.22));
+      border: 1px solid rgba(245,158,11,.45); color: var(--gold);
+    }
+    .pill {
+      font-size: 12px; color: var(--muted);
+      background: var(--card); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 999px;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 12px; font-size: 13px; cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    .grid-4 {
+      display: grid; gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .ok { color: var(--accent); }
+    .warn { color: var(--gold); }
+    .bad { color: var(--danger); }
+    .rows { display: grid; gap: 10px; }
+    .row {
+      display: grid; gap: 10px; align-items: center;
+      grid-template-columns: 1.4fr auto 130px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px 14px;
+    }
+    .badge {
+      font-size: 11px; padding: 3px 8px; border-radius: 999px;
+      border: 1px solid var(--border); color: var(--muted);
+    }
+    .badge.fixed { color: var(--gold); border-color: rgba(245,158,11,.4); }
+    input[type="number"] {
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; font-size: 15px; text-align: right;
+    }
+    .weeks {
+      display: grid; gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      margin-top: 12px;
+    }
+    .week-box {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px;
+    }
+    .splash {
+      position: fixed; inset: 0; z-index: 50;
+      background: #070709; display: grid; place-items: center;
+      transition: opacity .35s ease;
+    }
+    .splash.hide { opacity: 0; pointer-events: none; }
+    .splash-inner { text-align: center; }
+    .splash-logo {
+      width: 84px; height: 84px; margin: 0 auto 12px;
+      border-radius: 24px; display: grid; place-items: center;
+      font-size: 38px; font-weight: 800; color: var(--gold);
+      background: radial-gradient(circle at 30% 30%, rgba(245,158,11,.28), rgba(16,185,129,.14));
+      border: 1px solid rgba(245,158,11,.55);
+      animation: pop .9s ease;
+    }
+    @keyframes pop {
+      0% { transform: scale(.5); opacity: 0; filter: blur(8px); }
+      100% { transform: scale(1); opacity: 1; filter: blur(0); }
+    }
+    @media (max-width: 600px) {
+      .row { grid-template-columns: 1fr auto; }
+      .row input { grid-column: 1 / -1; text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <div class="splash" id="splash" onclick="hideSplash()">
+    <div class="splash-inner">
+      <div class="splash-logo">₹</div>
+      <div style="letter-spacing:4px;font-weight:700;">VAULT</div>
+      <div style="font-size:12px;color:#9a9aa8;margin-top:6px;">Tap to enter</div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">₹</div>
+        <div>
+          <div style="font-weight:700;font-size:18px;">VAULT Budget</div>
+          <div class="pill" id="cycleInfo">Cycle loading...</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button onclick="shiftMonth(-1)">Prev Month</button>
+        <button onclick="shiftMonth(1)">Next Month</button>
+        <button onclick="resetDefaults()">Reset</button>
+        <button onclick="showSplash()">Replay Intro</button>
+      </div>
+    </header>
+
+    <section class="grid-4">
+      <div class="card">
+        <div class="kpi-label">Remaining / Savings</div>
+        <div class="kpi-val ok" id="kpiSavings">₹0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Fixed + Committed</div>
+        <div class="kpi-val" id="kpiSpent">₹0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Weekly Variable Spend</div>
+        <div class="kpi-val warn" id="kpiWeekly">₹0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Weeks in Cycle</div>
+        <div class="kpi-val" id="kpiWeeks">4W</div>
+      </div>
+    </section>
+
+    <section class="rows" id="rows"></section>
+
+    <section class="card" style="margin-top:16px;">
+      <div style="font-weight:600;margin-bottom:4px;">Weekly Split (Petrol + Food + Essentials)</div>
+      <div style="font-size:12px;color:var(--muted);" id="weekSub"></div>
+      <div class="weeks" id="weeks"></div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "vault_budget_v1";
+    const DEFAULTS = {
+      salary: 12500,
+      home: 5000,
+      petrol: 2300,
+      recharge: 350,
+      food: 1500,
+      essentials: 700,
+      emergency: 1000,
+      monthOffset: 1 // Jan 2027 from Dec 2026
+    };
+
+    const ITEMS = [
+      { key: "salary", label: "Salary (Income)", fixed: true },
+      { key: "home", label: "Home Support", fixed: true },
+      { key: "petrol", label: "Petrol", fixed: true },
+      { key: "recharge", label: "Mobile Recharge", fixed: true },
+      { key: "food", label: "Food", fixed: false },
+      { key: "essentials", label: "Essentials", fixed: false },
+      { key: "emergency", label: "Emergency Fund", fixed: false }
+    ];
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : { ...DEFAULTS };
+      } catch {
+        return { ...DEFAULTS };
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    }
+
+    function fmt(n) {
+      return "₹" + Math.round(n).toLocaleString("en-IN");
+    }
+
+    function getCycle() {
+      const now = new Date();
+      const target = new Date(now.getFullYear(), now.getMonth() + state.monthOffset, 1);
+      const days = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+      const weeks = days >= 31 ? 5 : 4;
+      const name = target.toLocaleString("en-US", { month: "long", year: "numeric" });
+      return { name, days, weeks };
+    }
+
+    function renderRows() {
+      const container = document.getElementById("rows");
+      container.innerHTML = "";
+      ITEMS.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `
+          <div><strong>${item.label}</strong></div>
+          <span class="badge ${item.fixed ? "fixed" : ""}">${item.fixed ? "FIXED" : "AUTO/EDIT"}</span>
+          <input type="number" min="0" step="50" value="${state[item.key]}" data-key="${item.key}" />
+        `;
+        const input = row.querySelector("input");
+        input.addEventListener("input", e => {
+          const val = Math.max(0, Number(e.target.value) || 0);
+          state[item.key] = val;
+          saveState();
+          updateKPIs();
+        });
+        container.appendChild(row);
+      });
+    }
+
+    function updateKPIs() {
+      const cycle = getCycle();
+      const out = state.home + state.petrol + state.recharge + state.food + state.essentials + state.emergency;
+      const savings = state.salary - out;
+      const variableMonthly = state.petrol + state.food + state.essentials;
+      const perWeek = variableMonthly / cycle.weeks;
+
+      document.getElementById("cycleInfo").textContent =
+        `${cycle.name} • ${cycle.days} days • ${cycle.weeks} weeks`;
+
+      const savEl = document.getElementById("kpiSavings");
+      savEl.textContent = fmt(savings);
+      savEl.className = "kpi-val " + (savings >= 0 ? "ok" : "bad");
+
+      document.getElementById("kpiSpent").textContent = fmt(out);
+      document.getElementById("kpiWeekly").textContent = fmt(perWeek) + "/wk";
+      document.getElementById("kpiWeeks").textContent = cycle.weeks + " Weeks";
+
+      document.getElementById("weekSub").textContent =
+        `Total variable: ${fmt(variableMonthly)} across ${cycle.weeks} weeks`;
+
+      const weeksEl = document.getElementById("weeks");
+      weeksEl.innerHTML = "";
+      for (let i = 1; i <= cycle.weeks; i++) {
+        const box = document.createElement("div");
+        box.className = "week-box";
+        box.innerHTML = `<div style="font-size:12px;color:var(--muted);">Week ${i}</div>
+                         <div style="font-size:18px;font-weight:700;margin-top:4px;">${fmt(perWeek)}</div>`;
+        weeksEl.appendChild(box);
+      }
+    }
+
+    function shiftMonth(delta) {
+      state.monthOffset += delta;
+      saveState();
+      updateKPIs();
+    }
+
+    function resetDefaults() {
+      state = { ...DEFAULTS };
+      saveState();
+      renderRows();
+      updateKPIs();
+    }
+
+    function hideSplash() {
+      document.getElementById("splash").classList.add("hide");
+    }
+
+    function showSplash() {
+      const el = document.getElementById("splash");
+      el.classList.remove("hide");
+      setTimeout(hideSplash, 1400);
+    }
+
+    renderRows();
+    updateKPIs();
+    setTimeout(hideSplash, 1200);
+  </script>
+</body>
+</html>
